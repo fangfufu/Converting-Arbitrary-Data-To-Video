@@ -26,6 +26,16 @@ To convert from a video to a file:
 ./mp42file.sh "$VIDEONAME.mp4" "$FILENAME"
 ```
 
+To estimate the maximum video frame count and duration before encoding:
+
+```bash
+./estimate.sh "$FILENAME"
+```
+
+Comparing `ffmpeg`'s live `frame=` and `time=` output against the result from
+`estimate.sh` helps you gauge your progress while `file2mp4.sh` is running
+(compressible files will finish earlier than the upper-bound estimate).
+
 ## How it works
 
 ### Encoding (`file2mp4.sh`)
