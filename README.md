@@ -1,17 +1,82 @@
 # Converting-Arbitrary-Data-To-Video
-Two shell scripts for converting arbitrary files into video format. 
+Two shell scripts for converting arbitrary files into video format, and back
+again.
 
 ## Introduction
-This set of shell scripts allows the user to convert an arbitary file into a video file, and vice versa. They were originally from [Matlab-Data-Video-Converter](https://github.com/fangfufu/Matlab-Data-Video-Converter), however I think it makes sense to create a new repository to encourage discussion. 
+This set of shell scripts allows you to convert an arbitrary file into an MP4
+video file, and vice versa.
+
+## Requirements
+- `bash`
+- `ffmpeg`
+- `gzip`
+- `bc`
+- Standard coreutils (`dd`, `stat`)
 
 ## How to use
 To convert from a file to a video:
 
-    ./file2mp4.sh $FILENAME $VIDEONAME.mp4
-    
+```bash
+./file2mp4.sh "$FILENAME" "$VIDEONAME.mp4"
+```
+
 To convert from a video to a file:
 
-    ./mp42file.sh $VIDEONAME.mp4 $FILENAME
+```bash
+./mp42file.sh "$VIDEONAME.mp4" "$FILENAME"
+```
 
-## Potential usage / why
-A certain organisation used to allow users to upload unlimited photo at high quality, they have decided to discontinue such service on 1 June 2021. Storing platform specific document on this organisation's document platform used to not count toward the quota. They have decided to make platform specific documents count toward the quota on 1 June 2021. This eliminated the loophole which [allowed unlimited storage](https://github.com/stewartmcgown/uds). This set of scripts can potentially provide unlimited storage. 
+## How it works
+
+### Encoding (`file2mp4.sh`)
+1. **Compression:** The input file is compressed with `gzip -1 -c` (keeping
+   the original file untouched). Using `gzip` provides fast compression, a
+   CRC32 + size integrity check, and an explicit end-of-stream marker.
+2. **Frame padding:** One raw frame's worth of zero bytes
+   (`NEXT_SIZE = FRAME_WIDTH × FRAME_HEIGHT`) is appended via `dd if=/dev/zero`
+   so the final frame is complete and not truncated by `ffmpeg`. Because `gzip`
+   stops at its end-of-stream marker and ignores trailing zero bytes, the
+   padding is dropped cleanly during decoding.
+3. **Raw video packing:** The byte stream is interpreted by `ffmpeg` as
+   `rawvideo` in `monob` format (1 bit per pixel, 8 pixels per byte) at
+   `240×135` (`3840/16 × 2160/16`) and `60` FPS.
+4. **Upscaling & encoding:** Each data pixel is scaled up by `BLOCK_SIZE=16`
+   using nearest-neighbor scaling (`-sws_flags neighbor`) to `3840×2160` (4K
+   UHD) and encoded into MP4 using `-pix_fmt yuv420p`, `-preset superfast`, and
+   `-x264-params no-deblock=1`.
+
+### Decoding (`mp42file.sh`)
+1. **Downscaling:** `ffmpeg` reads the input MP4 at `60` FPS, downscales each
+   frame by `BLOCK_SIZE=16` using area averaging (`-sws_flags area`), and
+   outputs `rawvideo` in `monob` format.
+2. **Decompression:** The raw byte stream is piped directly into
+   `gzip -d -c` to recover the original file.
+
+## Configuration parameters
+Both scripts share the following parameters at the top of the file:
+
+| Parameter | Default | Description |
+| :--- | :--- | :--- |
+| `BLOCK_SIZE` | `16` | Side length (px) of each square data bit block. |
+| `FRAME_WIDTH_MP4` | `3840` | Video width in pixels (4K UHD). |
+| `FRAME_HEIGHT_MP4` | `2160` | Video height in pixels (4K UHD). |
+| `FRAME_WIDTH` | `240` | Width in pixels (`FRAME_WIDTH_MP4 / BLOCK_SIZE`). |
+| `FRAME_HEIGHT` | `135` | Height in pixels (`FRAME_HEIGHT_MP4 / BLOCK_SIZE`). |
+| `MP4_FPS` | `60` | Frame rate (FPS) for both raw stream and MP4 video. |
+| `PIX_FMT` | `monob` | Raw pixel format (1 bit/pixel) for data stream. |
+
+At `3840×2160` with `BLOCK_SIZE=16`, `monob` (1 bit/pixel), and `MP4_FPS=60`,
+each frame carries `240 × 135 / 8 = 4,050` bytes (~243 KB/s of
+`gzip`-compressed data at 60 FPS).
+
+## Block size (`BLOCK_SIZE=16`) and `yuv420p`
+Both `file2mp4.sh` and `mp42file.sh` use `BLOCK_SIZE=16`, scaling each `monob`
+data bit up to a 16×16 pixel block during encoding (nearest-neighbor) and back
+down during decoding (area averaging).
+
+This matches the standard **16×16 luma macroblock** size used by H.264/AVC in
+`yuv420p`. Because `monob` is pure black and white, all data lives in the luma
+(`Y`) plane while chroma (`U`/`V`) is constant neutral gray, so `yuv420p`
+chroma subsampling does not affect the data and keeps the MP4 universally
+compatible with hardware decoders, browsers, and media players.
+
