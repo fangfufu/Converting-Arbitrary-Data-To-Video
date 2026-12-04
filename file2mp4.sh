@@ -18,6 +18,8 @@ source "${SCRIPT_DIR}/common.sh"
     -sws_flags neighbor \
     -r "${MP4_FPS}" \
     -pix_fmt yuv420p \
-    -preset superfast \
-    -x264-params no-deblock=1 \
+    -preset ultrafast \
+    -g 1 \
+    -crf 40 \
+    -x264-params no-deblock=1:cabac=1 \
     "$2"

@@ -43,17 +43,20 @@ Comparing `ffmpeg`'s live `frame=` and `time=` output against the result from
    the original file untouched). Using `gzip` provides fast compression, a
    CRC32 + size integrity check, and an explicit end-of-stream marker.
 2. **Frame padding:** One raw frame's worth of zero bytes
-   (`NEXT_SIZE = FRAME_WIDTH × FRAME_HEIGHT`) is appended via `dd if=/dev/zero`
-   so the final frame is complete and not truncated by `ffmpeg`. Because `gzip`
-   stops at its end-of-stream marker and ignores trailing zero bytes, the
-   padding is dropped cleanly during decoding.
+   (`NEXT_SIZE = (FRAME_WIDTH × FRAME_HEIGHT) / 8`) is appended via
+   `dd if=/dev/zero` so the final frame is complete and not truncated by
+   `ffmpeg`. Because `gzip` stops at its end-of-stream marker and ignores
+   trailing zero bytes, the padding is dropped cleanly during decoding.
 3. **Raw video packing:** The byte stream is interpreted by `ffmpeg` as
    `rawvideo` in `monob` format (1 bit per pixel, 8 pixels per byte) at
    `240×135` (`3840/16 × 2160/16`) and `60` FPS.
 4. **Upscaling & encoding:** Each data pixel is scaled up by `BLOCK_SIZE=16`
    using nearest-neighbor scaling (`-sws_flags neighbor`) to `3840×2160` (4K
-   UHD) and encoded into MP4 using `-pix_fmt yuv420p`, `-preset superfast`, and
-   `-x264-params no-deblock=1`.
+   UHD) and encoded into intra-only H.264 MP4 (`-pix_fmt yuv420p`,
+   `-preset ultrafast`, `-g 1`, `-crf 40`, `-x264-params no-deblock=1:cabac=1`).
+   Using `-g 1` skips inter-frame motion search since consecutive data frames
+   are unrelated, while `cabac=1` and `-crf 40` keep the MP4 compact for flat
+   black-and-white 16×16 blocks.
 
 ### Decoding (`mp42file.sh`)
 1. **Downscaling:** `ffmpeg` reads the input MP4 at `60` FPS, downscales each
