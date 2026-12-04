@@ -54,6 +54,11 @@ Comparing `ffmpeg`'s live `frame=` and `time=` output against the result from
    using nearest-neighbor scaling (`-sws_flags neighbor`) to `3840×2160` (4K
    UHD) and encoded into intra-only H.264 MP4 (`-pix_fmt yuv420p`,
    `-preset ultrafast`, `-g 1`, `-crf 40`, `-x264-params no-deblock=1:cabac=1`).
+   `BLOCK_SIZE=16` aligns each bit with H.264/AVC's standard **16×16 luma
+   macroblock**; because `monob` is pure black and white, all data lives in the
+   luma (`Y`) plane while chroma (`U`/`V`) stays constant neutral gray, so
+   `yuv420p` chroma subsampling does not affect the data and keeps the MP4
+   universally compatible with hardware decoders, browsers, and media players.
    Using `-g 1` skips inter-frame motion search since consecutive data frames
    are unrelated, while `cabac=1` and `-crf 40` keep the MP4 compact for flat
    black-and-white 16×16 blocks.
@@ -82,14 +87,20 @@ At `3840×2160` with `BLOCK_SIZE=16`, `monob` (1 bit/pixel), and `MP4_FPS=60`,
 each frame carries `240 × 135 / 8 = 4,050` bytes (~243 KB/s of
 `gzip`-compressed data at 60 FPS).
 
-## Block size (`BLOCK_SIZE=16`) and `yuv420p`
-Both `file2mp4.sh` and `mp42file.sh` use `BLOCK_SIZE=16`, scaling each `monob`
-data bit up to a 16×16 pixel block during encoding (nearest-neighbor) and back
-down during decoding (area averaging).
+## Benchmark & file size overhead
+Tested on a `1.00 MiB` (`1,048,576` bytes) `/dev/urandom` file (worst-case
+incompressible input) with the default 4K `monob` / intra-only H.264 settings:
 
-This matches the standard **16×16 luma macroblock** size used by H.264/AVC in
-`yuv420p`. Because `monob` is pure black and white, all data lives in the luma
-(`Y`) plane while chroma (`U`/`V`) is constant neutral gray, so `yuv420p`
-chroma subsampling does not affect the data and keeps the MP4 universally
-compatible with hardware decoders, browsers, and media players.
+| Metric | Result |
+| :--- | :--- |
+| Input size | `1.00 MiB` (`1,048,576` bytes) |
+| Output MP4 size | `4.13 MiB` (`4,328,983` bytes, **~4.1×** blow-up) |
+| Video duration | `4.32s` (`259` frames at 60 FPS, `~8,018 kb/s`) |
+| Encode time (`file2mp4.sh`) | `1.61s` real (~`650 KiB/s`) |
+| Decode time (`mp42file.sh`) | `0.83s` real (~`1.20 MiB/s`, `7.23x` realtime) |
+| Round-trip verification | Exact byte-for-byte match |
+
+Expect roughly **~4.1× file size expansion** on already-compressed or random
+data; compressible files (text, logs, uncompressed binaries) will produce
+proportionally smaller and shorter videos thanks to `gzip -1`.
 
