@@ -63,7 +63,7 @@ Comparing `ffmpeg`'s live `frame=` and `time=` output against the result from
    `gzip -d -c` to recover the original file.
 
 ## Configuration parameters
-Both scripts share the following parameters at the top of the file:
+All scripts share the following parameters defined in `common.sh`:
 
 | Parameter | Default | Description |
 | :--- | :--- | :--- |

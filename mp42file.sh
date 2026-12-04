@@ -1,18 +1,9 @@
 #!/bin/bash
 # Usage: ./mp42file.sh <input_video.mp4> <output_file>
 
-# Side length (in pixels) of each square block representing one data byte.
-BLOCK_SIZE=16
-# Input video dimensions in pixels.
-FRAME_WIDTH_MP4=3840
-FRAME_HEIGHT_MP4=2160
-# Raw data frame dimensions (in data pixels / bytes), scaled down by BLOCK_SIZE.
-FRAME_WIDTH=$(echo "${FRAME_WIDTH_MP4}/${BLOCK_SIZE}" | bc)
-FRAME_HEIGHT=$(echo "${FRAME_HEIGHT_MP4}/${BLOCK_SIZE}" | bc)
-# Video frame rate (FPS) for both the input MP4 and output raw stream.
-MP4_FPS=60
-# Raw pixel format (monob = 1 bit/pixel) for decoding frames back to bytes.
-PIX_FMT=monob
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+source "${SCRIPT_DIR}/common.sh"
 
 ffmpeg -y \
     -i "$1" \
