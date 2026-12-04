@@ -104,3 +104,12 @@ Expect roughly **~4.1× file size expansion** on already-compressed or random
 data; compressible files (text, logs, uncompressed binaries) will produce
 proportionally smaller and shorter videos thanks to `gzip -1`.
 
+## Examples
+- [Debian Netinst image (AMD64)][debian-yt] — encoded from the Debian Netinst
+  ISO for the AMD64 architecture, downloaded from
+  [cdimage.debian.org][debian-iso].
+
+[debian-yt]: https://www.youtube.com/watch?v=Ea0WJjZW3rk
+[debian-iso]: https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/
+
+
