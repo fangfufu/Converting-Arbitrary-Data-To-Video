@@ -2,6 +2,9 @@
 Two shell scripts for converting arbitrary files into video format, and back
 again.
 
+**Update:** Please use https://github.com/fangfufu/VHSFS instead. I am
+archiving this project. 
+
 ## Introduction
 This set of shell scripts allows you to convert an arbitrary file into an MP4
 video file, and vice versa.
